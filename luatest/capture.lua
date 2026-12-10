@@ -19,6 +19,13 @@ local function dup_io(file)
     if newfd < 0 then
         error('dup call failed')
     end
+    -- The duplicated descriptor is only needed to restore the original
+    -- stdio inside this process, so do not leak it into child processes.
+    local ok, err = pcall(ffi_io.set_cloexec, newfd, true)
+    if not ok then
+        ffi.C.close(newfd)
+        error(err, 0)
+    end
     return newfd
 end
 

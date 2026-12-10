@@ -193,3 +193,17 @@ g.test_re_enable_disable = function()
     capture:disable()
     t.assert_error_msg_contains('Not capturing', function() capture:disable(true) end)
 end
+
+local function fd_is_open_in_child(fd)
+    local f = io.popen(string.format(
+        'if [ -e /dev/fd/%d ]; then echo open; else echo closed; fi', fd))
+    local result = f:read('*a'):gsub('%s+', '')
+    f:close()
+    return result == 'open'
+end
+
+g.test_original_fds_not_inherited_by_child = function()
+    t.skip_if(not fio.path.exists('/dev/fd'), 'requires /dev/fd')
+    t.assert_not(fd_is_open_in_child(capture.original_fds.stdout))
+    t.assert_not(fd_is_open_in_child(capture.original_fds.stderr))
+end

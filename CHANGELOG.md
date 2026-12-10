@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed a bug when descriptors of the log and capture pipes were inherited by
+  child processes. A long living child (for example, the log pipe process)
+  could keep the output descriptors open forever and an external test runner
+  waiting for the output to be closed hung on parallel runs. The descriptor
+  of Tarantool's logger pipe is marked close-on-exec on systems with procfs.
 - Fixed a bug when the proxy could forward data arriving right after
   `pause()` if a connection fiber was already waiting for the socket to
   become readable.

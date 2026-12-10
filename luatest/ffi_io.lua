@@ -5,18 +5,46 @@ local socket = require('socket')
 ffi.cdef([[
     int close(int fildes);
     int dup2(int oldfd, int newfd);
+    int fcntl(int fildes, int cmd, ...);
     int fileno(struct FILE *stream);
     int pipe(int fildes[2]);
 
     ssize_t read(int fd, void *buf, size_t count);
 ]])
 
+local F_SETFD = 2
+local FD_CLOEXEC = 1
+
 local export = {}
+
+--- Set or clear the close-on-exec flag of a descriptor.
+--
+-- Descriptors without the flag are inherited by child processes. It is
+-- dangerous for pipe descriptors: a long living child keeps both the read
+-- and the write ends of the pipe open, so it never gets EOF or SIGPIPE and
+-- the pipe is leaked.
+function export.set_cloexec(fd, enabled)
+    local flags = enabled and FD_CLOEXEC or 0
+    -- The last argument is variadic, so cast it to int explicitly: LuaJIT
+    -- passes plain Lua numbers as doubles in variadic calls.
+    if ffi.C.fcntl(fd, F_SETFD, ffi.cast('int', flags)) < 0 then
+        error('fcntl call failed: ' .. errno.strerror())
+    end
+end
 
 function export.create_pipe()
     local fildes = ffi.new('int[?]', 2)
     if ffi.C.pipe(fildes) ~= 0 then
         error('pipe call failed: ' .. errno.strerror())
+    end
+    local ok, err = pcall(function()
+        export.set_cloexec(fildes[0], true)
+        export.set_cloexec(fildes[1], true)
+    end)
+    if not ok then
+        ffi.C.close(fildes[0])
+        ffi.C.close(fildes[1])
+        error(err, 0)
     end
     ffi.gc(fildes, function(x)
         ffi.C.close(x[0])
