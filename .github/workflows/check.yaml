@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: tarantool/setup-tarantool@v3
+      - uses: tarantool/setup-tarantool@v4
         with:
           tarantool-version: '2.11'
 
